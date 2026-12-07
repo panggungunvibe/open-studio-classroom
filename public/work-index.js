@@ -5,6 +5,8 @@ const dayFormatter = new Intl.DateTimeFormat('en-CA', {
 })
 const inlineImageTypes = new Set(['image/jpeg','image/png','image/webp','image/gif','image/avif'])
 const kindNames = { link: '链接', video: '视频', audio: '音频', image: '图片', file: '文件' }
+// Scheduled class dates stay on the timeline even before the first submission.
+const scheduledClassDates = ['2026-12-07']
 
 function dayKey(date) {
   if (!date || !Number.isFinite(new Date(date).getTime())) return ''
@@ -36,6 +38,7 @@ function syncChildren(parent, nodes) {
 
 export function mountIndex({dialog, list, onOpen, onTabChange}) {
   let students = [], teachers = [], role = 'students', selectedDay = 'all', studentStatus = ''
+  let studentDays = []
   const bar = el('div', 'wi-tabs')
   bar.setAttribute('role', 'tablist')
   bar.setAttribute('aria-label', '作品类别')
@@ -223,16 +226,14 @@ export function mountIndex({dialog, list, onOpen, onTabChange}) {
       syncChildren(results, teachers.length ? [teacherGrid] : [el('p','wi-empty','暂无老师范例。')])
       return
     }
-    const today = dayKey(Date.now())
-    const byDay = new Map()
-    for (const work of students) {
-      const key = dayKey(work.createdAt)
-      if (selectedDay !== 'all' && selectedDay !== key) continue
-      if (!byDay.has(key)) byDay.set(key,[])
-      byDay.get(key).push(work)
+    if (!students.length && studentStatus) {
+      syncChildren(results,[el('p','wi-empty',studentStatus)])
+      return
     }
+    const today = dayKey(Date.now())
     const sections = []
-    for (const [key, works] of byDay) {
+    for (const [key, works] of studentDays) {
+      if (selectedDay !== 'all' && selectedDay !== key) continue
       let group = groups.get(key)
       if (!group) {
         const section = el('section','wi-group')
@@ -250,7 +251,7 @@ export function mountIndex({dialog, list, onOpen, onTabChange}) {
       syncChildren(group.grid, works.map(work => card(work,false)))
       sections.push(group.section)
     }
-    if (!sections.length) sections.push(el('p','wi-empty',studentStatus || '还没有学生作品。提交后，你的作品会出现在这里。'))
+    if (!sections.length) sections.push(el('p','wi-empty','还没有学生作品。提交后，你的作品会出现在这里。'))
     syncChildren(results,sections)
   }
 
@@ -283,7 +284,14 @@ export function mountIndex({dialog, list, onOpen, onTabChange}) {
     tabs.teachers.lastChild.textContent = teachers.length
     const ids = new Set([...students,...teachers].map(work => work.id))
     for (const id of cards.keys()) if (!ids.has(id)) { cards.delete(id); counters.delete(id) }
-    const keys = [...new Set(students.map(work => dayKey(work.createdAt)))]
+    const byDay = new Map(scheduledClassDates.map(key => [key, []]))
+    for (const work of students) {
+      const key = dayKey(work.createdAt)
+      if (!byDay.has(key)) byDay.set(key, [])
+      byDay.get(key).push(work)
+    }
+    studentDays = [...byDay].sort(([a], [b]) => b.localeCompare(a))
+    const keys = studentDays.map(([key]) => key)
     for (const key of groups.keys()) if (!keys.includes(key)) groups.delete(key)
     if (!keys.includes(selectedDay)) selectedDay = 'all'
     const today = dayKey(Date.now())
