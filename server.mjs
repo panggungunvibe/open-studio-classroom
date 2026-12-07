@@ -192,6 +192,7 @@ const server=http.createServer({requestTimeout:0,headersTimeout:60000},async (re
       if ((origin && (!URL.canParse(origin) || new URL(origin).host !== req.headers.host)) ||
           (fetchSite && !['same-origin','none'].includes(fetchSite))) throw fail(403,'请从当前展场提交。')
     }
+    if (pathname==='/api/upload-capabilities' && req.method==='GET') return json(res,200,{multipart:false})
     if (pathname==='/api/tutorial-requests' && req.method==='GET') return json(res,200,{counts:tutorialCounts})
     const tutorial = /^\/api\/tutorial-requests\/([^/]+)$/.exec(pathname)
     if (tutorial && req.method==='POST') return json(res,200,requestTutorial(tutorial[1]))

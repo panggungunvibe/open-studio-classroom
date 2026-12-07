@@ -2,6 +2,8 @@
 
 一个可以在教室局域网运行的作品展。学生提交作品链接或文件，填写作品名字和昵称，展场就会为这件作品生成一张昵称封面。老师可以提前打开投屏页，让新投稿陆续出现在大屏上。
 
+[打开线上课堂，提交作品或逛逛](https://open-studio-classroom.pages.dev/)
+
 ![开放展场首页，提供链接投稿、文件投稿和直接逛展入口](docs/open-studio.png)
 
 ## 快速开始
@@ -31,13 +33,31 @@ npm start
 
 ## 保存数据与分班
 
-默认作品库位于 `data/`。`works.json` 保存投稿资料，`uploads/` 保存上传的原文件，`tutorial-requests.json` 保存各个老师范例的求教程次数。备份时复制整个数据目录即可。
+运行 `npm start` 时，默认作品库位于 `data/`。`works.json` 保存投稿资料，`uploads/` 保存上传的原文件，`tutorial-requests.json` 保存各个老师范例的求教程次数。备份时复制整个数据目录即可。
 
 `HOST` 指定监听地址，默认 `0.0.0.0`。`PORT` 指定端口，默认 `4178`。为另一节课指定独立的 `DATA_DIR`，即可使用单独的作品库。下面的命令适用于 macOS 和 Linux。
 
 ```sh
 DATA_DIR="./data/class-02" npm start
 ```
+
+## Cloudflare 部署
+
+线上课堂使用 Pages 提供网页、D1 保存投稿信息和求教程次数、SQLite Durable Objects 保存学生上传的文件。更新网页版本时继续绑定同一个数据库和文件存储 Worker，就能保留已提交的作品。本机和线上课堂各自使用独立的作品库。学生需要使用投稿时的线上网址和浏览器来编辑自己的作品。
+
+在自己的 Cloudflare 账号发布时，准备 Node.js 22.12 或更高版本并运行 `npm install` 和 `npx wrangler login`。用 `npx wrangler d1 create open-studio-classroom --location apac` 创建自己的数据库，把返回的 ID 填入项目根目录的 `wrangler.jsonc` 和 `cloudflare/storage-worker.jsonc`。在 Pages 创建一个使用 `main` 生产分支的新项目，将根配置的 `name` 改为自己的 Pages 项目名。首次使用 Workers 的账号先在控制台开通免费 Workers 子域名。
+
+```sh
+npx wrangler d1 execute DB --remote --file cloudflare/schema.sql
+npx wrangler d1 execute DB --remote --file cloudflare/migrations/0002_upload_sessions.sql
+npx wrangler deploy --config cloudflare/storage-worker.jsonc
+npm run build:cloudflare
+npx wrangler pages deploy .cloudflare-dist --branch main
+```
+
+部署工具只打包网页、范例和运行代码。运行 `node cloudflare/import-data.mjs --dry-run` 可核对本地作品数、文件数和计数项；使用 `--remote` 可导入已有链接作品和求教程次数。脚本会保留目标端已有的记录。在 Durable Objects 模式下，含本地上传文件的作品库需要单独迁移原件，脚本会在写入前提示。
+
+云端文件按片上传，容量受所在账号的存储额度约束。Cloudflare 免费方案的 Durable Objects 总存储额度为 5 GB，由该账号下的所有项目共享。[Cloudflare 存储额度说明](https://developers.cloudflare.com/durable-objects/platform/limits/)
 
 ## 更换老师范例
 

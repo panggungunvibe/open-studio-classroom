@@ -1,0 +1,7 @@
+{
+  "name": "open-studio-classroom",
+  "pages_build_output_dir": ".cloudflare-dist",
+  "compatibility_date": "2026-08-01",
+  "d1_databases": [{"binding":"DB","database_name":"open-studio-classroom","database_id":"c116a4d1-c54e-41ef-a262-a352fcc60d7b"}],
+  "durable_objects": {"bindings":[{"name":"FILE_STORE","class_name":"ClassroomFileStore","script_name":"open-studio-classroom-files"}]}
+}

@@ -1,2 +1,6 @@
 data/
 .DS_Store
+.wrangler/
+.cloudflare-dist/
+node_modules/
+.dev.vars*

@@ -1,0 +1,10 @@
+{
+  "name": "open-studio-classroom-files",
+  "main": "storage-worker.mjs",
+  "compatibility_date": "2026-08-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "durable_objects": {"bindings":[{"name":"FILE_STORE","class_name":"ClassroomFileStore"}]},
+  "migrations": [{"tag":"v1","new_sqlite_classes":["ClassroomFileStore"]}],
+  "d1_databases": [{"binding":"DB","database_name":"open-studio-classroom","database_id":"c116a4d1-c54e-41ef-a262-a352fcc60d7b"}]
+}
