@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { networkInterfaces } from 'node:os'
 import { receiveFile, sendFile, uploadHeaders } from './file-storage.mjs'
+import { teacherWorks } from './public/samples.js'
 
 const root = path.dirname(fileURLToPath(import.meta.url))
 const assets = path.join(root, 'public')
@@ -13,6 +14,13 @@ const db = path.join(store, 'works.json')
 const uploads = path.join(store, 'uploads')
 fs.mkdirSync(store, { recursive: true })
 let works = fs.existsSync(db) ? JSON.parse(fs.readFileSync(db, 'utf8')) : []
+const tutorialDb = path.join(store, 'tutorial-requests.json')
+const savedCounts = fs.existsSync(tutorialDb) ? JSON.parse(fs.readFileSync(tutorialDb,'utf8')) : {}
+let tutorialCounts = Object.fromEntries(teacherWorks.map(({id}) => {
+  const count = savedCounts[id] ?? 0
+  if (!Number.isSafeInteger(count) || count < 0) throw Error('老师作品计数无效：'+id)
+  return [id,count]
+}))
 const types = { '.html':'text/html; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.css':'text/css; charset=utf-8', '.webp':'image/webp', '.jpg':'image/jpeg', '.png':'image/png', '.svg':'image/svg+xml', '.mp4':'video/mp4' }
 const fail = (status, message) => Object.assign(new Error(message), { status })
 function json(res, status, body) {
@@ -94,16 +102,28 @@ function createWork(body,host,owner) {
 function newWork(owner,fields) {
   return {id:randomUUID(),ownerHash:owner,cover:'',createdAt:new Date().toISOString(),...fields}
 }
-function persist(updated) {
-  const handle = fs.openSync(db+'.tmp','w',0o600)
+function writeJson(file,value) {
+  const handle = fs.openSync(file+'.tmp','w',0o600)
   try {
-    fs.writeFileSync(handle,JSON.stringify(updated))
+    fs.writeFileSync(handle,JSON.stringify(value))
     fs.fsyncSync(handle)
   } finally {
     fs.closeSync(handle)
   }
-  fs.renameSync(db+'.tmp',db)
+  fs.renameSync(file+'.tmp',file)
+}
+function persist(updated) {
+  writeJson(db,updated)
   works = updated
+}
+function requestTutorial(id) {
+  if (!Object.hasOwn(tutorialCounts,id)) throw fail(404,'找不到这份老师作品。')
+  const count = tutorialCounts[id]+1
+  if (!Number.isSafeInteger(count)) throw fail(409,'求教程次数已达上限。')
+  const updated = {...tutorialCounts,[id]:count}
+  writeJson(tutorialDb,updated)
+  tutorialCounts = updated
+  return {count}
 }
 function discardUpload(url) {
   if (!url.startsWith('/uploads/')) return
@@ -172,6 +192,9 @@ const server=http.createServer({requestTimeout:0,headersTimeout:60000},async (re
       if ((origin && (!URL.canParse(origin) || new URL(origin).host !== req.headers.host)) ||
           (fetchSite && !['same-origin','none'].includes(fetchSite))) throw fail(403,'请从当前展场提交。')
     }
+    if (pathname==='/api/tutorial-requests' && req.method==='GET') return json(res,200,{counts:tutorialCounts})
+    const tutorial = /^\/api\/tutorial-requests\/([^/]+)$/.exec(pathname)
+    if (tutorial && req.method==='POST') return json(res,200,requestTutorial(tutorial[1]))
     if (pathname==='/api/files' && req.method==='POST') {
       return json(res,201,await receiveWork(req,address.searchParams,ownerHash(req,res,true)))
     }

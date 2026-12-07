@@ -60,7 +60,89 @@ export function mountIndex({dialog, list, onOpen}) {
   })
   filter.append(dates)
   const results = el('div', 'wi-results')
-  list.replaceChildren(filter, results)
+  const feedback = el('p', 'wi-feedback')
+  feedback.setAttribute('role', 'status')
+  list.replaceChildren(filter, feedback, results)
+
+  const counts = new Map()
+  const counters = new Map()
+  let poll, reading = false
+
+  function displayCount(id) {
+    const counter = counters.get(id)
+    if (!counter) return
+    const value = counts.get(id)
+    const label = value === undefined ? '—' : String(value)
+    if (counter.number.textContent !== label) counter.number.textContent = label
+    counter.button.setAttribute('aria-label', '为《' + counter.title + '》求教程' +
+      (value === undefined ? '' : '，当前 ' + value + ' 次'))
+  }
+
+  function receiveCount(id, count) {
+    if (!Number.isSafeInteger(count) || count < 0) return
+    // Polls and individual clicks can finish in a different order.
+    counts.set(id, Math.max(count, counts.get(id) || 0))
+    displayCount(id)
+  }
+
+  async function refreshCounts() {
+    if (reading || !dialog.open || document.hidden) return
+    reading = true
+    try {
+      const response = await fetch('/api/tutorial-requests', {cache:'no-store'})
+      if (!response.ok) throw new Error()
+      const result = await response.json()
+      for (const work of teachers) receiveCount(work.id, result.counts[work.id] ?? 0)
+      if (feedback.dataset.reason === 'read') feedback.textContent = ''
+    } catch {
+      if (dialog.open && !feedback.textContent) {
+        feedback.dataset.reason = 'read'
+        feedback.textContent = '暂时无法读取求教程次数，正在等待刷新。'
+      }
+    } finally {
+      reading = false
+    }
+  }
+
+  function watchDialog() {
+    clearInterval(poll)
+    if (!dialog.open) return
+    refreshCounts()
+    poll = setInterval(() => {
+      if (role === 'teachers') refreshCounts()
+    }, 6000)
+  }
+  new MutationObserver(watchDialog).observe(dialog, {attributes:true, attributeFilter:['open']})
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && role === 'teachers') refreshCounts()
+  })
+  watchDialog()
+
+  function tutorialButton(work) {
+    const button = el('button', 'wi-request')
+    button.type = 'button'
+    button.dataset.workId = work.id
+    const heart = el('span', 'wi-heart', '♡')
+    heart.setAttribute('aria-hidden','true')
+    const number = el('span', 'wi-request-count')
+    button.append(heart, '求教程', number)
+    counters.set(work.id, {button, number, title:work.title})
+    displayCount(work.id)
+    button.addEventListener('click', async () => {
+      try {
+        const response = await fetch('/api/tutorial-requests/' + encodeURIComponent(work.id), {method:'POST'})
+        if (!response.ok) throw new Error()
+        const {count} = await response.json()
+        receiveCount(work.id, count)
+        if (feedback.dataset.reason === 'vote') feedback.textContent = ''
+      } catch {
+        feedback.dataset.reason = 'vote'
+        feedback.textContent = '未收到这次求教程的确认，次数将在刷新后更新。'
+        refreshCounts()
+      }
+    })
+    return button
+  }
 
   function row(work) {
     const a = el('a', 'wi-row')
@@ -94,8 +176,13 @@ export function mountIndex({dialog, list, onOpen}) {
 
   function drawRows() {
     const fragment = document.createDocumentFragment()
+    counters.clear()
     if (role === 'teachers') {
-      for (const work of teachers) fragment.append(row(work))
+      for (const work of teachers) {
+        const item = el('div', 'wi-teacher-item')
+        item.append(row(work), tutorialButton(work))
+        fragment.append(item)
+      }
       if (!teachers.length) fragment.append(el('p', 'wi-empty', '暂无老师范例。'))
     } else {
       const today = dayKey(Date.now())
@@ -118,6 +205,7 @@ export function mountIndex({dialog, list, onOpen}) {
   }
 
   function select(key) {
+    const previousRole = role
     role = key === 'teachers' || key === 'teacher' ? 'teachers' : 'students'
     for (const [id, tab] of Object.entries(tabs)) {
       tab.setAttribute('aria-selected', String(id === role))
@@ -125,11 +213,14 @@ export function mountIndex({dialog, list, onOpen}) {
     }
     list.setAttribute('aria-labelledby', tabs[role].id)
     filter.hidden = role !== 'students' || !students.length
+    feedback.hidden = role !== 'teachers'
     drawRows()
+    if (role === 'teachers' && previousRole !== role) refreshCounts()
   }
 
   function update(studentWorks, teacherWorks) {
-    const focusedID = results.contains(document.activeElement) ? document.activeElement.dataset.workId : null
+    const active = document.activeElement
+    const focusedID = results.contains(active) ? active.dataset.workId : null
     const stamp = work => Date.parse(work.createdAt) || 0
     students = [...studentWorks].sort((a,b) => stamp(b) - stamp(a))
     teachers = [...teacherWorks]
@@ -142,8 +233,10 @@ export function mountIndex({dialog, list, onOpen}) {
     dates.value = selectedDay
     select(role)
     if (focusedID) {
-      const focused = [...results.querySelectorAll('a')].find(a => a.dataset.workId === focusedID)
-      ;(focused || tabs[role]).focus({preventScroll:true})
+      const focused = [...results.querySelectorAll('[data-work-id]')].find(node =>
+        node.dataset.workId === focusedID && node.tagName === active.tagName)
+      const focusTarget = focused || tabs[role]
+      focusTarget.focus({preventScroll:true})
     }
   }
   update([], [])
