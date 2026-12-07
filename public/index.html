@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f4f1eb"><meta name="description" content="开放展场 · 提交作品链接或文件，和全班一起浏览课堂作品展。">
+<link rel="icon" href="/assets/mark.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/work-index.css"><link rel="stylesheet" href="/manager.css">
+<title>开放展场 · Open Studio</title>
+</head>
+<body>
+<header class="bar">
+  <div class="identity"><img src="/assets/mark.svg" alt=""><b>开放展场</b></div>
+  <div class="header-center"><i></i>课堂作品展 <span>/</span> <small>CLASS EXHIBITION</small></div>
+  <nav class="header-actions" aria-label="个人操作">
+  <button id="manage-btn" class="plain">我的作品管理</button>
+  <button id="info-button" class="plain">参与说明 <span aria-hidden="true">↗</span></button></nav>
+</header>
+<main>
+<section id="entrance" aria-label="提交作品">
+  <div id="constellation" aria-hidden="true"></div>
+  <div class="submission">
+    <div class="wordmark" lang="en" aria-label="Open Studio"><em>Open</em> Studio<span>.</span></div>
+    <h1 id="form-title">提交你的作品</h1>
+    <p id="form-description">选择一种方式，把你的作品带进展场。</p>
+    <div id="source-choices" role="group" aria-label="选择投稿方式">
+      <button type="button" class="source-card" data-source="link">
+        <svg class="source-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 14 4-4m-6.3 2.3-1.4 1.4a3.5 3.5 0 1 0 5 5l3-3a3.5 3.5 0 0 0 0-5m2 1 1.4-1.4a3.5 3.5 0 1 0-5-5l-3 3a3.5 3.5 0 0 0 0 5"/></svg>
+        <span class="source-copy"><strong>我要上传链接作品</strong><small>网站、在线作品页</small></span>
+        <span class="source-arrow" aria-hidden="true">↗</span>
+      </button>
+      <button type="button" class="source-card" data-source="file">
+        <svg class="source-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zm0 0v5h5M8.5 13h7M8.5 16.5h5"/></svg>
+        <span class="source-copy"><strong>我要上传文件作品</strong><small>Word、PPT、图片、视频等</small></span>
+        <span class="source-arrow" aria-hidden="true">↗</span>
+      </button>
+    </div>
+    <form id="submit-form" novalidate hidden>
+      <button id="change-source" class="plain" type="button">← 更换投稿方式</button>
+      <div class="entry-fields">
+        <div id="link-field" class="full-field"><label for="url" class="sr">作品链接</label><input id="url" name="url" type="text" inputmode="url" autocomplete="url" placeholder="粘贴作品链接 · https://" maxlength="4096" required aria-describedby="form-error"></div>
+        <div id="file-field" class="full-field" hidden><label class="file-picker">
+          <span class="pick-file">选择文件</span><span id="file-name">Word、PPT、图片、视频等</span>
+          <input type="file" id="work-file" name="file" aria-label="选择作品文件" aria-describedby="file-limit form-error" disabled>
+        </label><small id="file-limit"></small></div>
+        <label>作品名字<input id="title" name="title" type="text" placeholder="你的作品叫什么？" maxlength="80" required aria-describedby="form-error"></label>
+        <label>昵称<input id="author" name="author" type="text" autocomplete="nickname" placeholder="你的昵称" maxlength="40" required aria-describedby="form-error"></label>
+      </div>
+      <button id="submit-btn" type="submit">提交并入场 <span aria-hidden="true">↗</span></button>
+      <button id="cancel-edit" class="plain" type="button" hidden>取消编辑</button>
+      <progress id="upload-progress" aria-label="文件上传进度" max="100" hidden></progress>
+      <div id="form-error" class="error" aria-live="polite"></div>
+    </form>
+    <button id="browse-btn" class="browse-link" type="button">我就逛逛 <span aria-hidden="true">→</span></button>
+  </div>
+</section>
+<section id="exhibition" aria-label="作品展场" hidden>
+  <div id="field"></div>
+  <div id="hover-title" aria-hidden="true"></div>
+  <nav class="gallery-nav" aria-label="展场操作"><button id="index-btn" class="pill">作品索引 <span>☷</span></button><button id="again-btn" class="pill">＋ 再投一件</button></nav>
+</section>
+<canvas id="trail" aria-hidden="true"></canvas>
+</main>
+<footer class="bar">
+  <div class="foot-left"><span class="status"><i></i><span id="status-text">投稿开放</span></span><b class="foot-rule"></b><span id="count">正在连接作品库</span></div>
+  <div id="motion-hint"><svg viewBox="0 0 18 20" width="13" height="15" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m2 2 12 8-6 1-3 6z"/></svg><span id="hint-text">移动鼠标，探索画面</span></div>
+  <div class="pager" hidden><button id="prev" aria-label="上一件">←</button><span id="page-number"></span><button id="next" aria-label="下一件">→</button></div>
+</footer>
+<dialog id="manager" class="dialog wide" aria-labelledby="manager-title"><div class="dialog-body">
+  <button class="close" aria-label="关闭作品管理">×</button><h2 id="manager-title">我的作品管理</h2>
+  <p class="manager-note">这里收录你在当前浏览器提交的作品。修改后，展场会同步更新。</p>
+  <div id="my-list"></div>
+</div></dialog>
+<dialog id="info" class="dialog"><div class="dialog-body"><button class="close" aria-label="关闭">×</button><small class="eyebrow">OPEN STUDIO</small><h2>参与说明</h2><ol class="instructions"><li><b>选择作品</b><p>粘贴同学可以访问的作品链接，或直接上传一个作品文件。</p></li><li><b>提交作品</b><p>填写昵称和作品名字后提交。你的昵称会印在亮色封面上。</p></li><li><b>进入展场</b><p>用滚轮或手指滑动穿行，点击昵称封面即可打开作品，视频和音频可以在展场里播放。展场会自动收录其他同学的新提交。</p></li></ol><button class="dark-btn dismiss">知道了</button></div></dialog>
+<dialog id="index" class="dialog wide"><div class="dialog-body"><button class="close" aria-label="关闭">×</button><small class="eyebrow">EXHIBITION INDEX</small><h2>作品索引</h2><div id="work-list"></div></div></dialog>
+<dialog id="media-dialog" class="dialog wide" aria-labelledby="media-title"><div class="dialog-body">
+<button type="button" class="close" aria-label="关闭播放器">×</button>
+<small id="media-author" class="eyebrow"></small><h2 id="media-title"></h2>
+<div id="media-stage"></div><p id="media-error" role="status" hidden>浏览器无法播放这个文件，可以下载原文件查看。</p>
+<a id="media-download" class="plain" download>下载原文件 ↓</a></div></dialog>
+<div class="toast" role="status" aria-live="polite" hidden></div>
+<script type="module" src="/app.js"></script></body></html>

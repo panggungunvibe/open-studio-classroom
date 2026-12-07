@@ -1,0 +1,20 @@
+#index .wi-tabs {display:flex;gap:22px;border-bottom:1px solid var(--line);margin-bottom:18px}
+.wi-tab {position:relative;display:inline-flex;align-items:center;gap:7px;padding:9px 0 12px;font-size:14px;color:var(--muted)}
+.wi-tab[aria-selected="true"] {color:var(--ink);font-weight:600}
+.wi-tab[aria-selected="true"]::after {content:"";position:absolute;bottom:-1px;left:0;right:0;height:2px;background:var(--ink)}
+.wi-count {font:11px var(--mono);font-variant-numeric:tabular-nums}
+.wi-tab[aria-selected="true"] .wi-count {color:#a33824}
+.wi-filter {display:flex;align-items:center;gap:10px;justify-content:space-between;font-size:12px;color:var(--muted);margin:0 0 12px}
+.wi-dates {max-width:70%;border:1px solid var(--line);background:var(--paper);border-radius:2px;font:inherit;color:var(--ink);padding:7px 5px}
+.wi-date {margin:18px 0 5px;color:var(--muted);font-size:12px;font-weight:500}
+.wi-row {display:grid;grid-template-columns:82px 1fr auto 16px;gap:12px;align-items:center;padding:10px 2px;border-top:1px solid var(--line);color:var(--ink);text-decoration:none}
+.wi-cover {width:82px;aspect-ratio:2.16;object-fit:cover}
+.wi-teacher-cover {object-fit:contain;background:#e9e6df}
+.wi-copy {display:grid;min-width:0;gap:3px}
+.wi-copy b {font-size:15px;font-weight:550;line-height:1.45;overflow-wrap:anywhere}
+.wi-author {font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.wi-type {font-size:11px;color:var(--muted);white-space:nowrap}
+.wi-action {font-size:17px;text-align:center}
+.wi-row:hover .wi-copy b,.wi-row:focus-visible .wi-copy b {text-decoration:underline;text-underline-offset:3px}
+.wi-empty {padding:25px 4px;text-align:center;line-height:1.75;color:var(--muted);font-size:14px}
+@media(max-width:520px){.wi-row{grid-template-columns:57px 1fr auto 12px;gap:8px}.wi-cover{width:57px}.wi-copy b{font-size:14px}.wi-type{font-size:10px}}
