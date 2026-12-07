@@ -4,6 +4,8 @@
 
 [打开线上课堂，提交作品或逛逛](https://open-studio-classroom.pages.dev/)
 
+双击下载包里的 `public/index.html` 也会打开这个线上课堂，显示同一批学生作品。要在教室局域网使用自己的作品库，可以按下面的步骤启动本机服务。
+
 ![开放展场首页，提供链接投稿、文件投稿和直接逛展入口](docs/open-studio.png)
 
 ## 快速开始

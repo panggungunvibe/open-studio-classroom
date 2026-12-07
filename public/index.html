@@ -3,13 +3,38 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f4f1eb"><meta name="description" content="开放展场 · 提交作品链接或文件，和全班一起浏览课堂作品展。">
-<link rel="icon" href="/assets/mark.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css">
-<link rel="stylesheet" href="/work-index.css"><link rel="stylesheet" href="/manager.css">
+<link rel="icon" href="./assets/mark.svg" type="image/svg+xml"><link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./work-index.css"><link rel="stylesheet" href="./manager.css">
+<style>
+  .file-launch body > :not(#file-launch) {display:none!important}
+  #file-launch {min-height:100svh;place-content:center;padding:24px;text-align:center;background:#f4f1eb;color:#20211e;font:18px/1.6 system-ui,sans-serif}
+  #file-launch:not([hidden]) {display:grid}
+  #file-launch a {color:inherit;text-underline-offset:4px}
+</style>
 <title>开放展场 · Open Studio</title>
 </head>
 <body>
+<section id="file-launch" hidden>
+  <h1>开放展场</h1>
+  <a id="online-entry" href="https://open-studio-classroom.pages.dev/">进入线上课堂 →</a>
+</section>
+<script>
+  if (location.protocol === 'file:') {
+    const entry = document.getElementById('online-entry')
+    const target = new URL(entry.href)
+    const params = new URLSearchParams(location.search)
+    if (params.get('view') === 'gallery') {
+      target.searchParams.set('view','gallery')
+      if (params.get('index') === 'teachers') target.searchParams.set('index','teachers')
+    }
+    document.documentElement.classList.add('file-launch')
+    document.getElementById('file-launch').hidden = false
+    entry.href = target.href
+    location.replace(target.href)
+  }
+</script>
 <header class="bar">
-  <div class="identity"><img src="/assets/mark.svg" alt=""><b>开放展场</b></div>
+  <div class="identity"><img src="./assets/mark.svg" width="32" height="32" alt=""><b>开放展场</b></div>
   <div class="header-center"><i></i>课堂作品展 <span>/</span> <small>CLASS EXHIBITION</small></div>
   <nav class="header-actions" aria-label="个人操作">
   <button id="manage-btn" class="plain">我的作品管理</button>
@@ -24,12 +49,12 @@
     <p id="form-description">选择一种方式，把你的作品带进展场。</p>
     <div id="source-choices" role="group" aria-label="选择投稿方式">
       <button type="button" class="source-card" data-source="link">
-        <svg class="source-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 14 4-4m-6.3 2.3-1.4 1.4a3.5 3.5 0 1 0 5 5l3-3a3.5 3.5 0 0 0 0-5m2 1 1.4-1.4a3.5 3.5 0 1 0-5-5l-3 3a3.5 3.5 0 0 0 0 5"/></svg>
+        <svg class="source-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 14 4-4m-6.3 2.3-1.4 1.4a3.5 3.5 0 1 0 5 5l3-3a3.5 3.5 0 0 0 0-5m2 1 1.4-1.4a3.5 3.5 0 1 0-5-5l-3 3a3.5 3.5 0 0 0 0 5"/></svg>
         <span class="source-copy"><strong>我要上传链接作品</strong><small>网站、在线作品页</small></span>
         <span class="source-arrow" aria-hidden="true">↗</span>
       </button>
       <button type="button" class="source-card" data-source="file">
-        <svg class="source-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zm0 0v5h5M8.5 13h7M8.5 16.5h5"/></svg>
+        <svg class="source-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zm0 0v5h5M8.5 13h7M8.5 16.5h5"/></svg>
         <span class="source-copy"><strong>我要上传文件作品</strong><small>Word、PPT、图片、视频等</small></span>
         <span class="source-arrow" aria-hidden="true">↗</span>
       </button>
@@ -80,4 +105,6 @@
 <div id="media-stage"></div><p id="media-error" role="status" hidden>浏览器无法播放这个文件，可以下载原文件查看。</p>
 <a id="media-download" class="plain" download>下载原文件 ↓</a></div></dialog>
 <div class="toast" role="status" aria-live="polite" hidden></div>
-<script type="module" src="/app.js"></script></body></html>
+<script type="module" id="classroom-app">
+if (location.protocol !== 'file:') import('./app.js')
+</script></body></html>
