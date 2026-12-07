@@ -53,25 +53,27 @@
     <button id="browse-btn" class="browse-link" type="button">我就逛逛 <span aria-hidden="true">→</span></button>
   </div>
 </section>
-<section id="exhibition" aria-label="作品展场" hidden>
-  <div id="field"></div>
-  <div id="hover-title" aria-hidden="true"></div>
-  <nav class="gallery-nav" aria-label="展场操作"><button id="index-btn" class="pill">作品索引 <span>☷</span></button><button id="again-btn" class="pill">＋ 再投一件</button></nav>
+<section id="exhibition" aria-labelledby="gallery-title" hidden>
+  <div class="gallery-container">
+    <div class="gallery-header">
+      <h1 id="gallery-title" tabindex="-1">作品展场</h1>
+      <button type="button" id="again-btn" class="pill">＋ 提交作品</button>
+    </div>
+    <div id="index-list"></div>
+  </div>
 </section>
 <canvas id="trail" aria-hidden="true"></canvas>
 </main>
 <footer class="bar">
   <div class="foot-left"><span class="status"><i></i><span id="status-text">投稿开放</span></span><b class="foot-rule"></b><span id="count">正在连接作品库</span></div>
   <div id="motion-hint"><svg viewBox="0 0 18 20" width="13" height="15" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m2 2 12 8-6 1-3 6z"/></svg><span id="hint-text">移动鼠标，探索画面</span></div>
-  <div class="pager" hidden><button id="prev" aria-label="上一件">←</button><span id="page-number"></span><button id="next" aria-label="下一件">→</button></div>
 </footer>
 <dialog id="manager" class="dialog wide" aria-labelledby="manager-title"><div class="dialog-body">
   <button class="close" aria-label="关闭作品管理">×</button><h2 id="manager-title">我的作品管理</h2>
   <p class="manager-note">这里收录你在当前浏览器提交的作品。修改后，展场会同步更新。</p>
   <div id="my-list"></div>
 </div></dialog>
-<dialog id="info" class="dialog"><div class="dialog-body"><button class="close" aria-label="关闭">×</button><small class="eyebrow">OPEN STUDIO</small><h2>参与说明</h2><ol class="instructions"><li><b>选择作品</b><p>粘贴同学可以访问的作品链接，或直接上传一个作品文件。</p></li><li><b>提交作品</b><p>填写昵称和作品名字后提交。你的昵称会印在亮色封面上。</p></li><li><b>进入展场</b><p>用滚轮或手指滑动穿行，点击昵称封面即可打开作品，视频和音频可以在展场里播放。展场会自动收录其他同学的新提交。</p></li></ol><button class="dark-btn dismiss">知道了</button></div></dialog>
-<dialog id="index" class="dialog wide"><div class="dialog-body"><button class="close" aria-label="关闭">×</button><small class="eyebrow">EXHIBITION INDEX</small><h2>作品索引</h2><div id="work-list"></div></div></dialog>
+<dialog id="info" class="dialog"><div class="dialog-body"><button class="close" aria-label="关闭">×</button><small class="eyebrow">OPEN STUDIO</small><h2>参与说明</h2><ol class="instructions"><li><b>选择作品</b><p>粘贴同学可以访问的作品链接，或直接上传一个作品文件。</p></li><li><b>提交作品</b><p>填写昵称和作品名字后提交，作品会出现在对应日期下。</p></li><li><b>进入展场</b><p>在「学生作品」按日期看同学的投稿，或切到「老师范例」。点卡片就能打开作品，视频和音频可以直接播放。</p></li></ol><button class="dark-btn dismiss">知道了</button></div></dialog>
 <dialog id="media-dialog" class="dialog wide" aria-labelledby="media-title"><div class="dialog-body">
 <button type="button" class="close" aria-label="关闭播放器">×</button>
 <small id="media-author" class="eyebrow"></small><h2 id="media-title"></h2>

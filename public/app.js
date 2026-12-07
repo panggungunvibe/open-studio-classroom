@@ -3,12 +3,12 @@ import { mountManager } from './manager.js'
 import { mountIndex } from './work-index.js'
 import { uploadFile } from './upload.js'
 import { workCover } from './covers.js'
-import { mountField, mountTrail } from './scene.js'
+import { mountTrail } from './scene.js'
 
 const $ = id => document.getElementById(id)
 const pad = n=>String(n).padStart(2,'0')
-const projector = new URLSearchParams(location.search).get('view')==='gallery'
-let real=[],collection=[],submitted='',viewing=false
+let real=[],loaded=false,viewing=false
+let studentTotal=''
 let noticeTimer,revision=0,editing=null
 let source=null
 const teachers=teacherWorks.map(w=>({...w,cover:workCover(w)}))
@@ -50,48 +50,65 @@ function notice(t){
   const node=document.querySelector('.toast');node.hidden=false;node.textContent=t
   noticeTimer=setTimeout(()=>node.hidden=true,3200)
 }
-let titleTimer
-function hover(title){
-  clearTimeout(titleTimer)
-  $('hover-title').textContent=title
-  $('hover-title').classList.toggle('show',Boolean(title))
+const index=mountIndex({
+  dialog:$('exhibition'), list:$('index-list'), onOpen:openMedia,
+  onTabChange(tab){if(viewing)setPageUrl('gallery',tab,'replace')}
+})
+
+function setPageUrl(page,tab,navigation){
+  if(!navigation)return
+  const url=new URL(location.href)
+  if(page==='gallery')url.searchParams.set('view','gallery')
+  else url.searchParams.delete('view')
+  if(page==='gallery' && tab==='teachers')url.searchParams.set('index','teachers')
+  else url.searchParams.delete('index')
+  if(url.href!==location.href){
+    if(navigation==='replace')history.replaceState(null,'',url)
+    else history.pushState(null,'',url)
+  }
 }
-function currentWork(work,i,n){
-  $('page-number').textContent=pad(i+1)+' / '+pad(n)
-  if(!viewing || document.querySelector('dialog[open]'))return
-  hover(work.title)
-  titleTimer=setTimeout(()=>hover(''),1750)
-}
-const scene=mountField($('field'),{hover,change:currentWork,openMedia})
-const index=mountIndex({dialog:$('index'),list:$('work-list'),onOpen:openMedia})
-scene.visible(false)
-function setWorks(items,focus){
+function setWorks(items){
   real=items
-  $('count').textContent=pad(real.length)+' 件课堂作品'
-  const students=real.map(w=>({...w,cover:workCover(w)}))
-  collection=[...students,...teachers]
+  const students=items.filter(w=>w.author?.trim() && w.author.trim()!=='未署名')
+    .map(w=>({...w,cover:workCover(w)}))
+  studentTotal=pad(students.length)+' 件课堂作品'
+  $('count').textContent=studentTotal
   index.update(students,teachers)
-  const covers=collection.filter(w=>w.teacher || (w.author?.trim() && w.author.trim()!=='未署名'))
+  const covers=[...students,...teachers]
   fragments.forEach((fig,i)=>{
     const w=covers[i % covers.length]
     setFragmentCover(fig,w)
     fig.querySelector('figcaption').lastChild.textContent=(w.teacher?'老师范例 · ':'')+w.title
   })
-  scene.setWorks(collection,focus)
 }
-function showEntry(){
-  viewing=false;scene.visible(false);document.body.classList.remove('viewing')
-  $('entrance').hidden=false;$('exhibition').hidden=true;document.querySelector('.pager').hidden=true
+function showEntry(navigation='push'){
+  viewing=false
+  index.setVisible(false)
+  document.body.classList.remove('viewing')
+  $('entrance').hidden=false;$('exhibition').hidden=true
+  $('motion-hint').hidden=false
   $('status-text').textContent='投稿开放';$('hint-text').textContent=matchMedia('(pointer:coarse)').matches?'滑动浏览封面':'移动鼠标，探索画面'
-  hover('')
+  window.scrollTo(0,0)
+  setPageUrl('entry',null,navigation)
 }
-function showGallery(focus){
-  viewing=true;document.body.classList.add('viewing')
-  $('entrance').hidden=true;$('exhibition').hidden=false;document.querySelector('.pager').hidden=false
-  $('status-text').textContent='展场开放';$('hint-text').textContent='滚动穿行 · 点击封面查看作品';hover('')
-  if(!collection.length)setWorks([])
-  $('again-btn').textContent=submitted?'＋ 再投一件':'＋ 提交作品'
-  scene.visible(true);scene.setWorks(collection,focus);$('index-btn').focus({preventScroll:true})
+function showGallery({tab='students',focusId,navigation='push'}={}){
+  setPageUrl('gallery',tab,navigation)
+  viewing=true
+  document.body.classList.add('viewing')
+  $('entrance').hidden=true;$('exhibition').hidden=false
+  $('motion-hint').hidden=true
+  $('status-text').textContent='展场开放'
+  index.select(tab)
+  index.setVisible(true)
+  window.scrollTo(0,0)
+  if(focusId)index.focusWork(focusId)
+  else $('gallery-title').focus({preventScroll:true})
+}
+function showCurrentPage(){
+  const params=new URLSearchParams(location.search)
+  if(params.get('view')==='gallery'){
+    showGallery({tab:params.get('index')==='teachers'?'teachers':'students',navigation:null})
+  }else showEntry(null)
 }
 function openMedia(work){
   const dialog=$('media-dialog')
@@ -102,7 +119,7 @@ function openMedia(work){
   if(work.teacher && work.kind==='video')player.poster=work.cover
   player.src=work.url
   $('media-title').textContent=work.title
-  $('media-author').textContent=work.teacher?'老师范例':'学生作品 / '+(work.author || '未署名')
+  $('media-author').textContent=work.teacher?'老师范例':'学生作品 / '+work.author
   $('media-download').href=work.url
   $('media-download').download=work.filename || (work.teacher && work.kind==='video' ? work.title+'.mp4' : work.title)
   $('media-error').hidden=true
@@ -120,43 +137,35 @@ $('media-dialog').addEventListener('close',()=>{
     player.remove()
   }
 })
-$('browse-btn').onclick=()=>showGallery(submitted)
+$('browse-btn').onclick=()=>showGallery()
 $('info-button').onclick=()=>$('info').showModal()
-$('index-btn').onclick=()=>$('index').showModal()
-$('prev').onclick=()=>scene.step(-1);$('next').onclick=()=>scene.step(1)
 $('again-btn').onclick=()=>{
   showEntry()
   if(source)$(source==='file'?'work-file':'url').focus()
   else $('source-choices').querySelector('button').focus()
 }
-document.addEventListener('keydown',e=>{
-  if(viewing&&!document.querySelector('dialog[open]')&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){
-    e.preventDefault();scene.step(['ArrowLeft','ArrowUp'].includes(e.key)?-1:1)
-  }
-})
+window.addEventListener('popstate',showCurrentPage)
 for(const dlg of document.querySelectorAll('dialog')){
   dlg.querySelectorAll('.close,.dismiss').forEach(b=>b.onclick=()=>dlg.close())
   dlg.addEventListener('click',e=>{if(e.target===dlg){const r=dlg.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dlg.close()}})
 }
-async function sync(initial=false){
+async function sync(){
   const token=++revision
   try{
     const res=await fetch('/api/works',{cache:'no-store'})
     if(!res.ok)throw Error()
     const {works}=await res.json()
     if(token!==revision)return
-    const firstLoad=initial || !collection.length
-    const changed=real.length!==works.length || works.some((w,i)=>w.id!==real[i]?.id || w.updatedAt!==real[i]?.updatedAt)
-    if(firstLoad || changed)setWorks(works,projector && viewing && works[0]?.id!==real[0]?.id ? works[0]?.id : undefined)
-    else $('count').textContent=pad(real.length)+' 件课堂作品'
-    if(firstLoad && projector && !editing && !viewing){
-      showGallery(submitted)
-      if(projector && new URLSearchParams(location.search).get('index')==='teachers'){
-        index.select('teachers')
-        $('index').showModal()
-      }
-    }
-  }catch{if(token===revision)$('count').textContent='连接中断，正在重试'}
+    const changed=!loaded || real.length!==works.length || works.some((w,i)=>w.id!==real[i]?.id || w.updatedAt!==real[i]?.updatedAt)
+    if(changed)setWorks(works)
+    else $('count').textContent=studentTotal
+    loaded=true
+    index.setStudentStatus('')
+  }catch{
+    if(token!==revision)return
+    $('count').textContent='连接中断，正在重试'
+    if(!loaded)index.setStudentStatus('暂时无法读取学生作品，正在重新连接。')
+  }
 }
 const form=$('submit-form')
 const fileInput=$('work-file')
@@ -261,12 +270,13 @@ form.onsubmit=async e=>{
       result=await res.json()
       if(!res.ok)throw Error(result.error || '提交失败，请重试。')
     }
-    revision++;submitted=result.work.id
+    revision++
+    const submitted=result.work.id
     const items=real.some(w=>w.id===submitted)
       ? real.map(w=>w.id===submitted?result.work:w)
       : [result.work,...real]
-    setWorks(items,submitted)
-    showGallery(submitted)
+    setWorks(items)
+    showGallery({focusId:submitted})
     notice(editedId?'修改已保存，作品封面已更新。':result.duplicate?'这个链接已收录，已定位到作品。':'作品已入场，点击封面即可查看。')
     configureEditor(null)
     sync()
@@ -281,6 +291,10 @@ form.onsubmit=async e=>{
   }
 }
 $('submit-form').addEventListener('input',e=>{e.target.removeAttribute('aria-invalid');$('form-error').textContent=''})
-configureEditor(null);showEntry();sync(true)
+configureEditor(null)
+index.setStudentStatus('正在读取学生作品…')
+index.update([],teachers)
+showCurrentPage()
+sync()
 setInterval(()=>{if(!document.hidden)sync()},5000)
-window.addEventListener('focus',()=>{if(collection.length)sync()})
+window.addEventListener('focus',()=>sync())

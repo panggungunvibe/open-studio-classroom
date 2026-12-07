@@ -3,6 +3,7 @@ import { workCover } from './covers.js'
 const dayFormatter = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit'
 })
+const inlineImageTypes = new Set(['image/jpeg','image/png','image/webp','image/gif','image/avif'])
 const kindNames = { link: '链接', video: '视频', audio: '音频', image: '图片', file: '文件' }
 
 function dayKey(date) {
@@ -24,8 +25,17 @@ function el(tag, className, text) {
   return node
 }
 
-export function mountIndex({dialog, list, onOpen}) {
-  let students = [], teachers = [], role = 'students', selectedDay = 'all'
+// Keep existing cards attached when new submissions arrive above them.
+function syncChildren(parent, nodes) {
+  const keep = new Set(nodes)
+  for (const child of [...parent.children]) if (!keep.has(child)) child.remove()
+  nodes.forEach((node, i) => {
+    if (parent.children[i] !== node) parent.insertBefore(node, parent.children[i] || null)
+  })
+}
+
+export function mountIndex({dialog, list, onOpen, onTabChange}) {
+  let students = [], teachers = [], role = 'students', selectedDay = 'all', studentStatus = ''
   const bar = el('div', 'wi-tabs')
   bar.setAttribute('role', 'tablist')
   bar.setAttribute('aria-label', '作品类别')
@@ -49,7 +59,8 @@ export function mountIndex({dialog, list, onOpen}) {
     tabs[key] = tab
     bar.append(tab)
   }
-  list.before(bar)
+  const toolbar = el('div', 'wi-toolbar')
+  list.before(toolbar)
   list.setAttribute('role', 'tabpanel')
   list.tabIndex = 0
   const filter = el('label', 'wi-filter', '投稿日期')
@@ -62,11 +73,14 @@ export function mountIndex({dialog, list, onOpen}) {
   const results = el('div', 'wi-results')
   const feedback = el('p', 'wi-feedback')
   feedback.setAttribute('role', 'status')
-  list.replaceChildren(filter, feedback, results)
+  toolbar.append(bar, filter)
+  list.replaceChildren(feedback, results)
 
   const counts = new Map()
   const counters = new Map()
-  let poll, reading = false
+  let poll, reading = false, visible = false
+  const cards = new Map(), groups = new Map()
+  const teacherGrid = el('div', 'wi-grid wi-teacher-grid')
 
   function displayCount(id) {
     const counter = counters.get(id)
@@ -86,7 +100,7 @@ export function mountIndex({dialog, list, onOpen}) {
   }
 
   async function refreshCounts() {
-    if (reading || !dialog.open || document.hidden) return
+    if (reading || !visible || role !== 'teachers' || document.hidden) return
     reading = true
     try {
       const response = await fetch('/api/tutorial-requests', {cache:'no-store'})
@@ -95,7 +109,7 @@ export function mountIndex({dialog, list, onOpen}) {
       for (const work of teachers) receiveCount(work.id, result.counts[work.id] ?? 0)
       if (feedback.dataset.reason === 'read') feedback.textContent = ''
     } catch {
-      if (dialog.open && !feedback.textContent) {
+      if (visible && role === 'teachers' && !feedback.textContent) {
         feedback.dataset.reason = 'read'
         feedback.textContent = '暂时无法读取求教程次数，正在等待刷新。'
       }
@@ -104,19 +118,18 @@ export function mountIndex({dialog, list, onOpen}) {
     }
   }
 
-  function watchDialog() {
+  function watchCounts() {
     clearInterval(poll)
-    if (!dialog.open) return
+    if (!visible || role !== 'teachers' || document.hidden) return
     refreshCounts()
-    poll = setInterval(() => {
-      if (role === 'teachers') refreshCounts()
-    }, 6000)
+    poll = setInterval(refreshCounts, 6000)
   }
-  new MutationObserver(watchDialog).observe(dialog, {attributes:true, attributeFilter:['open']})
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && role === 'teachers') refreshCounts()
-  })
-  watchDialog()
+  document.addEventListener('visibilitychange', watchCounts)
+
+  function setVisible(show) {
+    visible = Boolean(show)
+    watchCounts()
+  }
 
   function tutorialButton(work) {
     const button = el('button', 'wi-request')
@@ -144,78 +157,120 @@ export function mountIndex({dialog, list, onOpen}) {
     return button
   }
 
-  function row(work) {
-    const a = el('a', 'wi-row')
+  function image(src, className) {
+    const img = el('img', className)
+    img.alt = ''
+    img.loading = 'lazy'
+    img.decoding = 'async'
+    img.src = src
+    return img
+  }
+
+  function card(work, teacher) {
+    const previous = cards.get(work.id)
+    const fields = ['id','cover','url','kind','title','author','filename','mime','updatedAt']
+    if (previous?.teacher === teacher && fields.every(k => previous.work[k] === work[k])) return previous.node
+    const kind = work.kind || 'link'
+    const node = el('article', teacher ? 'wi-card wi-teacher-card' : 'wi-card wi-student-card')
+    node.dataset.kind = kind
+    const a = el('a', 'wi-card-link wi-row')
     a.dataset.workId = work.id
     a.href = work.url
     a.target = '_blank'
     a.rel = 'noopener noreferrer'
-    const kind = work.kind || 'link'
+    const media = el('span', 'wi-media')
+    const cover = work.cover || workCover(work)
+    if (!teacher && kind === 'image' && /^\/uploads\/[\w-]+(?:\.[a-z0-9]+)?$/i.test(work.url) &&
+        (!work.mime || inlineImageTypes.has(work.mime))) {
+      const photo = image(work.url, 'wi-cover wi-photo')
+      const stamp = image(cover, 'wi-nick-stamp')
+      photo.addEventListener('error', () => {
+        photo.className = 'wi-cover wi-nickname'
+        photo.src = cover
+        stamp.hidden = true
+      }, {once:true})
+      media.append(photo, stamp)
+    } else {
+      media.append(image(cover, teacher ? 'wi-cover wi-teacher-cover' : 'wi-cover wi-nickname'))
+    }
     const canPlay = kind === 'video' || kind === 'audio'
     if (canPlay && typeof onOpen === 'function') {
-      a.setAttribute('aria-haspopup', 'dialog')
+      const play = el('span', 'wi-play', '▶')
+      play.setAttribute('aria-hidden','true')
+      media.append(play)
+      a.setAttribute('aria-haspopup','dialog')
       a.addEventListener('click', event => {
         if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.button !== 0) return
         event.preventDefault()
         onOpen(work)
       })
     }
-    const cover = el('img', 'wi-cover')
-    cover.alt = ''
-    cover.loading = 'lazy'
-    cover.src = work.cover || workCover(work)
-    if(work.teacher)cover.classList.add('wi-teacher-cover')
-    const copy = el('span', 'wi-copy')
-    copy.append(el('b', '', work.title))
-    if (!work.teacher) copy.append(el('span', 'wi-author', work.author || '未署名'))
-    const symbol = el('span', 'wi-action', canPlay ? '▷' : kind === 'file' ? '↓' : '↗')
-    symbol.setAttribute('aria-hidden', 'true')
-    a.append(cover, copy, el('span', 'wi-type', kindNames[kind] || '文件'), symbol)
-    return a
+    const caption = el('span','wi-caption')
+    const copy = el('span','wi-copy')
+    copy.append(el('b','wi-title',work.title))
+    if (!teacher) copy.append(el('span','wi-author',work.author || '未署名'))
+    caption.append(copy, el('span','wi-type',kindNames[kind] || '文件'))
+    a.append(media, caption)
+    node.append(a)
+    if (teacher) node.append(tutorialButton(work))
+    cards.set(work.id,{work,teacher,node})
+    return node
   }
 
   function drawRows() {
-    const fragment = document.createDocumentFragment()
-    counters.clear()
     if (role === 'teachers') {
-      for (const work of teachers) {
-        const item = el('div', 'wi-teacher-item')
-        item.append(row(work), tutorialButton(work))
-        fragment.append(item)
-      }
-      if (!teachers.length) fragment.append(el('p', 'wi-empty', '暂无老师范例。'))
-    } else {
-      const today = dayKey(Date.now())
-      const groups = new Map()
-      for (const work of students) {
-        const key = dayKey(work.createdAt)
-        if (selectedDay !== 'all' && key !== selectedDay) continue
-        if (!groups.has(key)) groups.set(key, [])
-        groups.get(key).push(work)
-      }
-      for (const [key, works] of groups) {
-        const section = el('section', 'wi-group')
-        const heading = el('h3', 'wi-date', dayLabel(key, today))
-        section.append(heading, ...works.map(row))
-        fragment.append(section)
-      }
-      if (!groups.size) fragment.append(el('p', 'wi-empty', '还没有学生作品。提交后，你的作品会出现在这里。'))
+      syncChildren(teacherGrid, teachers.map(work => card(work,true)))
+      syncChildren(results, teachers.length ? [teacherGrid] : [el('p','wi-empty','暂无老师范例。')])
+      return
     }
-    results.replaceChildren(fragment)
+    const today = dayKey(Date.now())
+    const byDay = new Map()
+    for (const work of students) {
+      const key = dayKey(work.createdAt)
+      if (selectedDay !== 'all' && selectedDay !== key) continue
+      if (!byDay.has(key)) byDay.set(key,[])
+      byDay.get(key).push(work)
+    }
+    const sections = []
+    for (const [key, works] of byDay) {
+      let group = groups.get(key)
+      if (!group) {
+        const section = el('section','wi-group')
+        const header = el('header','wi-group-head')
+        const heading = el('h2','wi-date')
+        const count = el('span','wi-group-count')
+        const grid = el('div','wi-grid')
+        header.append(heading,count)
+        section.append(header,grid)
+        group = {section,heading,count,grid}
+        groups.set(key,group)
+      }
+      group.heading.textContent = dayLabel(key,today)
+      group.count.textContent = works.length + ' 件作品'
+      syncChildren(group.grid, works.map(work => card(work,false)))
+      sections.push(group.section)
+    }
+    if (!sections.length) sections.push(el('p','wi-empty',studentStatus || '还没有学生作品。提交后，你的作品会出现在这里。'))
+    syncChildren(results,sections)
   }
 
   function select(key) {
-    const previousRole = role
-    role = key === 'teachers' || key === 'teacher' ? 'teachers' : 'students'
+    const next = key === 'teachers' || key === 'teacher' ? 'teachers' : 'students'
+    const changed = role !== next
+    role = next
+    list.dataset.view = role
     for (const [id, tab] of Object.entries(tabs)) {
-      tab.setAttribute('aria-selected', String(id === role))
+      tab.setAttribute('aria-selected',String(id === role))
       tab.tabIndex = id === role ? 0 : -1
     }
-    list.setAttribute('aria-labelledby', tabs[role].id)
-    filter.hidden = role !== 'students' || !students.length
+    list.setAttribute('aria-labelledby',tabs[role].id)
+    filter.hidden = role !== 'students' || dates.length <= 2
     feedback.hidden = role !== 'teachers'
     drawRows()
-    if (role === 'teachers' && previousRole !== role) refreshCounts()
+    if (changed) {
+      watchCounts()
+      onTabChange?.(role)
+    }
   }
 
   function update(studentWorks, teacherWorks) {
@@ -226,19 +281,46 @@ export function mountIndex({dialog, list, onOpen}) {
     teachers = [...teacherWorks]
     tabs.students.lastChild.textContent = students.length
     tabs.teachers.lastChild.textContent = teachers.length
+    const ids = new Set([...students,...teachers].map(work => work.id))
+    for (const id of cards.keys()) if (!ids.has(id)) { cards.delete(id); counters.delete(id) }
     const keys = [...new Set(students.map(work => dayKey(work.createdAt)))]
-    const today = dayKey(Date.now())
-    dates.replaceChildren(new Option('全部日期', 'all'), ...keys.map(key => new Option(dayLabel(key, today), key)))
+    for (const key of groups.keys()) if (!keys.includes(key)) groups.delete(key)
     if (!keys.includes(selectedDay)) selectedDay = 'all'
+    const today = dayKey(Date.now())
+    const options = [new Option('全部日期','all'), ...keys.map(key => new Option(dayLabel(key,today),key))]
+    if (dates.length !== options.length || options.some((opt,i) => dates.options[i]?.text !== opt.text)) {
+      dates.replaceChildren(...options)
+    }
     dates.value = selectedDay
     select(role)
-    if (focusedID) {
-      const focused = [...results.querySelectorAll('[data-work-id]')].find(node =>
+    if (focusedID && active !== document.activeElement) {
+      const target = [...results.querySelectorAll('[data-work-id]')].find(node =>
         node.dataset.workId === focusedID && node.tagName === active.tagName)
-      const focusTarget = focused || tabs[role]
+      const focusTarget = target || tabs[role]
       focusTarget.focus({preventScroll:true})
     }
   }
+
+  function focusWork(id) {
+    const student = students.find(work => work.id === id)
+    if (!student && !teachers.some(work => work.id === id)) return false
+    if (student && selectedDay !== 'all' && selectedDay !== dayKey(student.createdAt)) {
+      selectedDay = 'all'
+      dates.value = selectedDay
+    }
+    select(student ? 'students' : 'teachers')
+    const link = cards.get(id)?.node.querySelector('a')
+    if (!link) return false
+    link.focus({preventScroll:true})
+    link.scrollIntoView({block:'nearest',inline:'nearest'})
+    return true
+  }
+
+  function setStudentStatus(message) {
+    studentStatus = message || ''
+    if (!students.length && role === 'students') drawRows()
+  }
+
   update([], [])
-  return { update, select }
+  return {update, select, setVisible, focusWork, setStudentStatus}
 }
